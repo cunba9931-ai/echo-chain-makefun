@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Echo Chain</title>
+<style>
+:root{color-scheme:dark;--bg:#10131a;--card:#1b2030;--text:#f4f6fb;--muted:#a9b2c8;--accent:#7ee2b8;--warn:#ffd166;--bad:#ff7b7b}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:radial-gradient(circle at top,#24304f,#10131a 55%);color:var(--text);min-height:100vh;display:grid;place-items:center;padding:20px}
+main{width:min(680px,100%);background:rgba(27,32,48,.94);border:1px solid #303a57;border-radius:24px;padding:24px;box-shadow:0 24px 70px rgba(0,0,0,.35)}
+h1{margin:0 0 6px;font-size:34px;letter-spacing:.02em}.sub{color:var(--muted);margin:0 0 18px;line-height:1.5}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:16px 0}.stat{background:#121827;border:1px solid #2b3552;border-radius:16px;padding:12px;text-align:center}.stat b{display:block;font-size:24px}.stat span{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.08em}
+.prompt{font-size:20px;background:#121827;border:1px dashed #43507a;border-radius:16px;padding:14px;margin:14px 0}.prompt strong{color:var(--accent);text-transform:uppercase}
+form{display:flex;gap:10px}input{flex:1;font-size:20px;padding:14px 16px;border-radius:14px;border:1px solid #3a4670;background:#0d111d;color:var(--text);text-transform:uppercase;outline:none}input:focus{border-color:var(--accent)}
+button{border:0;border-radius:14px;padding:0 18px;background:var(--accent);color:#082015;font-weight:800;cursor:pointer}button:active{transform:scale(.98)}
+#msg{min-height:28px;margin:12px 0;color:var(--warn);font-weight:700}.chain{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.word{background:#273252;border-radius:999px;padding:7px 11px;font-weight:700;text-transform:uppercase}.word small{color:var(--muted);font-weight:600}
+.rules{color:var(--muted);font-size:14px;line-height:1.55;margin-top:18px}.end{color:var(--accent);font-weight:800}
+@media(max-width:560px){form{flex-direction:column}button{padding:14px}.stats{grid-template-columns:1fr 1fr 1fr}}
+</style>
+</head>
+<body>
+<main>
+<h1>Echo Chain</h1>
+<p class="sub">A 60-second word chain. Each new word must start with the last letter of the previous word. Letters that echo inside a word create combo points.</p>
+<div class="stats"><div class="stat"><b id="score">0</b><span>Score</span></div><div class="stat"><b id="time">60</b><span>Seconds</span></div><div class="stat"><b id="combo">x1</b><span>Combo</span></div></div>
+<div class="prompt" id="prompt"></div>
+<form id="form"><input id="input" autocomplete="off" autocapitalize="characters" placeholder="Type a word"><button type="submit">Play</button></form>
+<div id="msg"></div><button id="restart" type="button" style="padding:10px 16px">Restart</button><div class="chain" id="chain"></div>
+<p class="rules">How to play: type a word and press Enter or Play. Use a real word from the built-in list, do not repeat words, and keep the chain alive. Score = word length squared, plus echo bonuses for repeated letters, multiplied by your combo. A valid word adds 2 seconds. If the chain hits a dead end, an Echo rescue drops a new seed word for +10.</p>
+</main>
+<script>
+const WORDS=`apple banana orange grape lemon melon peach pear plum kiwi mango berry cherry apricot almond walnut hazel olive river ocean lake pond stream forest garden meadow valley island harbor bridge castle tower market museum school library station airport kitchen window mirror candle pencil paper notebook story poem song music dance theater cinema planet rocket comet meteor lunar solar orbit gravity magnet crystal diamond silver golden copper iron steel glass plastic fabric leather cotton wool silk velvet marble granite timber bamboo willow cedar maple birch pine oak rose tulip daisy sunflower lavender jasmine violet orchid happy gentle brave clever curious quiet rapid bright calm proud lucky honest kind funny silly merry eager vivid noble swift tender wild free fresh sweet sour salty bitter spicy warm cool soft rough smooth round square narrow wide deep shallow high low near far early late young old new ancient modern future past present morning evening night dawn dusk spring summer autumn winter rain snow wind storm cloud thunder lightning rainbow shadow light flame ember spark wave tide shore beach cliff cave desert jungle savanna tundra glacier volcano canyon prairie lagoon reef pearl coral shell anchor sail boat ship train bicycle rocket plane car bus road path trail street avenue plaza temple palace cottage cabin villa farm barn field orchard vineyard bakery cafe diner hotel office studio gallery arcade puzzle riddle secret treasure map key door gate lock chain echo mirror signal rhythm melody harmony chorus verse rhyme letter word sentence chapter novel author reader writer singer painter dancer actor teacher student doctor farmer baker tailor hunter fisher sailor pilot driver guard judge lawyer artist poet singer yellow yard year youth yogurt yarn yawn idea icon igloo ink insect invite ivory item umbrella uncle unit urban`.split(/\s+/);
+const SET=new Set(WORDS);let score=0,time=60,combo=1,current=WORDS[Math.floor(Math.random()*WORDS.length)],used=new Set([current]),timer=null,over=false;
+const $=id=>document.getElementById(id);
+function needed(){return current.slice(-1)}
+function render(){ $('score').textContent=score;$('time').textContent=time;$('combo').textContent='x'+combo;$('prompt').innerHTML=`Last word: <strong>${current}</strong>. Next word must start with <strong>${needed()}</strong>.`; }
+function addWord(w,pts){const d=document.createElement('div');d.className='word';d.innerHTML=`${w} <small>+${pts}</small>`;$('chain').prepend(d)}
+function echoBonus(w){const c={};let b=0;for(const ch of w){c[ch]=(c[ch]||0)+1}for(const k in c){if(c[k]>1)b+=(c[k]-1)*4}return b}
+function hasNext(){const n=needed();for(const w of SET){if(!used.has(w)&&w[0]===n)return true}return false}
+function rescueIfStuck(){if(hasNext())return;const pool=WORDS.filter(w=>!used.has(w));if(!pool.length)return;current=pool[Math.floor(Math.random()*pool.length)];used.add(current);score+=10;addWord(current,10);$('msg').textContent=`Echo rescue +10. New seed word: ${current.toUpperCase()}.`;render()}
+function end(){over=true;clearInterval(timer);$('msg').innerHTML=`<span class="end">Time. Final score: ${score}. Hit Restart to play again.</span>`;$('input').disabled=true}
+function start(){score=0;time=60;combo=1;over=false;used=new Set();$('chain').innerHTML='';$('msg').textContent='';$('input').disabled=false;current=WORDS[Math.floor(Math.random()*WORDS.length)];used.add(current);render();addWord(current,0);rescueIfStuck();clearInterval(timer);timer=setInterval(()=>{time--;render();if(time<=0)end()},1000);$('input').focus()}
+$('restart').addEventListener('click',start);
+$('form').addEventListener('submit',e=>{e.preventDefault();if(over)return;const w=$('input').value.trim().toLowerCase();$('input').value='';if(!w)return;if(!SET.has(w)){$('msg').textContent='Not in the word list. Try another.';combo=1;render();return}if(used.has(w)){$('msg').textContent='Already used. Keep the chain fresh.';combo=1;render();return}if(w[0]!==needed()){$('msg').textContent=`It must start with ${needed().toUpperCase()}.`;combo=1;render();return}const pts=(w.length*w.length+echoBonus(w))*combo;score+=pts;time+=2;combo=Math.min(combo+1,5);used.add(w);current=w;addWord(w,pts);$('msg').textContent=echoBonus(w)?`Echo bonus +${echoBonus(w)}. Total +${pts}.`:`Clean link. Total +${pts}.`;render();rescueIfStuck();});
+start();
+</script>
+</body>
+</html>
